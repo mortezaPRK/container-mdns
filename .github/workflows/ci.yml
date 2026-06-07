@@ -25,7 +25,7 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: Install golangci-lint
-        uses: golangci/golangci-lint-action@1e7e51e771db61008b38414a730f564565cf7c20 # v9.2.0
+        uses: golangci/golangci-lint-action@82606bf257cbaff209d206a39f5134f0cfbfd2ee # v9.2.1
         with:
           version: v2.11.4
           install-only: true
@@ -48,9 +48,7 @@ jobs:
           cache-dependency-path: go.sum
 
       - name: Run vulnerability check
-        run: |
-          echo "Checking for known vulnerabilities..."
-          go run golang.org/x/vuln/cmd/govulncheck@latest ./... || echo "::warning::Vulnerabilities found but not failing the build"
+        run: make vulncheck
 
   test:
     name: Test
@@ -81,7 +79,7 @@ jobs:
             coverage.html
 
       - name: Display coverage summary
-        run: go tool cover -func=coverage.out
+        run: make coverage-func
 
   integration-test:
     name: Integration Test

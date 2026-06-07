@@ -1,0 +1,61 @@
+name: Publish Docker
+
+on:
+  release:
+    types: [published]
+
+env:
+  SUPPORTED_PLATFORMS: linux/amd64,linux/arm64,linux/arm/v7,linux/arm/v6
+  DOCKER_REPO: mortezaprk/mdns-publisher
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@06116385d9baf250c9f4dcb4858b16962ea869c3 # v4.1.0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@650006c6eb7dba73a995cc03b0b2d7f5ca915bee # v4.2.0
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: .
+          push: true
+          tags: ${{ env.DOCKER_REPO }}:latest,${{ env.DOCKER_REPO }}:${{ github.event.release.tag_name }}
+          platforms: ${{ env.SUPPORTED_PLATFORMS }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Prepare Release
+        run: |
+          mkdir -p built
+          for platform in ${SUPPORTED_PLATFORMS//,/ }; do
+            id=$(docker container create --platform=$platform ${{ env.DOCKER_REPO }}:${{ github.event.release.tag_name }})
+            docker cp $id:/mdns-publisher built/mdns-publisher-${platform//\//-}
+            docker rm -v $id
+          done
+
+      - name: Upload Release Assets
+        uses: softprops/action-gh-release@b4309332981a82ec1c5618f44dd2e27cc8bfbfda # v3.0.0
+        with:
+          files: built/*
+
+      - name: Update repo description
+        uses: peter-evans/dockerhub-description@1b9a80c056b620d92cedb9d9b5a223409c68ddfa # v5.0.0
+        with:
+          username: ${{ secrets.DOCKER_USERNAME }}
+          password: ${{ secrets.DOCKER_PASSWORD }}
+          repository: ${{ env.DOCKER_REPO }}
