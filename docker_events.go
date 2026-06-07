@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -15,6 +16,8 @@ func dockerEventProducer(pctx context.Context, cli EventProducer, interval time.
 	// Use context to signal the producer to stop.
 	ctx, cancel := context.WithCancel(pctx)
 	defer cancel()
+
+	slog.Debug("starting docker event producer")
 
 	// the final error is used to join all errors.
 	var finalErr error
@@ -54,6 +57,7 @@ func dockerEventProducer(pctx context.Context, cli EventProducer, interval time.
 					return
 				}
 
+				slog.Debug("docker event triggered resync")
 				if err := handler(); err != nil {
 					addError(fmt.Errorf("docker event handler failed: %w", err))
 					return
@@ -76,6 +80,7 @@ func dockerEventProducer(pctx context.Context, cli EventProducer, interval time.
 					return
 				}
 
+				slog.Error("docker event stream error", "error", err)
 				addError(fmt.Errorf("docker event producer failed: %w", err))
 				return
 			}
@@ -84,5 +89,6 @@ func dockerEventProducer(pctx context.Context, cli EventProducer, interval time.
 
 	wg.Wait()
 
+	slog.Debug("docker event producer stopped")
 	return finalErr
 }

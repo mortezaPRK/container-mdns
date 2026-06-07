@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log/slog"
 	"net"
 	"sync"
 
@@ -32,6 +33,8 @@ func newMultiHostZone(ip net.IP, hostnames []string) *MultiHostZone {
 
 // Sync updates the hostnames list and clears additional records
 func (z *MultiHostZone) Sync(hostnames []string) {
+	slog.Debug("syncing mDNS zone", "hostname_count", len(hostnames))
+
 	z.mu.Lock()
 	defer z.mu.Unlock()
 

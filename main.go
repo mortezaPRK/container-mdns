@@ -4,7 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"log"
+	"log/slog"
 	"net"
 	"os"
 	"os/signal"
@@ -57,17 +57,40 @@ func resolvePublishIP(ipFlag string, resolver HostnameResolver) (string, error) 
 	return hostname, nil
 }
 
-// createDockerClient creates a new Docker client with API version negotiation
+// configureLogging sets up the default slog logger with the given level and format.
+func configureLogging(level, format string) {
+	var logLevel slog.Level
+	if err := logLevel.UnmarshalText([]byte(level)); err != nil {
+		logLevel = slog.LevelInfo
+	}
+
+	opts := &slog.HandlerOptions{Level: logLevel}
+
+	var handler slog.Handler
+	if format == "json" {
+		handler = slog.NewJSONHandler(os.Stderr, opts)
+	} else {
+		handler = slog.NewTextHandler(os.Stderr, opts)
+	}
+
+	slog.SetDefault(slog.New(handler))
+}
+
+// createDockerClient creates a new Docker client with API version negotiation.
+// It discovers the Docker daemon via client.FromEnv (DOCKER_HOST, DOCKER_TLS_VERIFY,
+// DOCKER_CERT_PATH, DOCKER_API_VERSION).
 func createDockerClient() (*client.Client, error) {
+	slog.Debug("creating Docker client via FromEnv")
 	cli, err := client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
 	if err != nil {
 		return nil, fmt.Errorf("failed to create Docker client: %w", err)
 	}
+	slog.Debug("Docker client created successfully")
 	return cli, nil
 }
 
-// setupSignalHandling configures signal handling for graceful shutdown
-// Returns a context that will be cancelled when SIGINT/SIGTERM is received
+// setupSignalHandling configures signal handling for graceful shutdown.
+// Returns a context that will be cancelled when SIGINT/SIGTERM is received.
 func setupSignalHandling() context.Context {
 	ctx, cancel := context.WithCancel(context.Background())
 
@@ -76,7 +99,7 @@ func setupSignalHandling() context.Context {
 
 	go func() {
 		<-sigs
-		log.Println("Cleaning up mDNS publishers...")
+		slog.Info("received signal, shutting down...")
 		cancel()
 	}()
 
@@ -90,10 +113,14 @@ func runApp(ctx context.Context, cli DockerClient, publisher MDNSPublisher, host
 		return fmt.Errorf("failed to resolve publish IP: %w", err)
 	}
 
+	slog.Debug("resolved publish IP", "ip", publishIP)
+
 	initialHostnames, err := getHostnames(ctx, cli)
 	if err != nil {
 		return fmt.Errorf("failed to get hostnames: %w", err)
 	}
+
+	slog.Info("starting mDNS publisher", "hostnames", len(initialHostnames))
 
 	zone, shutdown, err := publisher.Start(net.ParseIP(publishIP), initialHostnames)
 	if err != nil {
@@ -101,7 +128,7 @@ func runApp(ctx context.Context, cli DockerClient, publisher MDNSPublisher, host
 	}
 	defer func() {
 		if err := shutdown(); err != nil {
-			log.Printf("Failed to shutdown mDNS publisher: %v", err)
+			slog.Error("failed to shutdown mDNS publisher", "error", err)
 		}
 	}()
 
@@ -128,22 +155,44 @@ func runApp(ctx context.Context, cli DockerClient, publisher MDNSPublisher, host
 
 func main() {
 	var (
-		interval = flag.Duration("interval", 5*time.Second, "Burst gate interval to avoid excessive updates during rapid Docker events")
-		ip       = flag.String("ip", "", "IP address to publish (overrides HOSTNAME_IP env)")
+		interval  = flag.Duration("interval", 5*time.Second, "Burst gate interval to avoid excessive updates during rapid Docker events")
+		ip        = flag.String("ip", "", "IP address to publish (overrides HOSTNAME_IP env)")
+		logLevel  = flag.String("log-level", "info", "Log level: debug, info, warn, error")
+		logFormat = flag.String("log-format", "text", "Log format: text, json")
 	)
+
+	flag.Usage = func() {
+		fmt.Fprintf(os.Stderr, "Usage: %s [flags]\n\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "Flags:\n")
+		flag.PrintDefaults()
+		fmt.Fprintf(os.Stderr, `
+Docker Connection Discovery:
+  This tool discovers the Docker daemon via environment variables (client.FromEnv):
+    DOCKER_HOST        - Daemon socket to connect to (default: unix:///var/run/docker.sock)
+    DOCKER_TLS_VERIFY  - Enable TLS verification
+    DOCKER_CERT_PATH   - Directory containing TLS certificates
+    DOCKER_API_VERSION - Set a specific API version (overrides API version negotiation)
+    DOCKER_CONFIG      - Directory containing Docker config files
+`)
+	}
+
 	flag.Parse()
+
+	configureLogging(*logLevel, *logFormat)
 
 	ctx := setupSignalHandling()
 
 	cli, err := createDockerClient()
 	if err != nil {
-		log.Fatalf("Failed to create Docker client: %v", err)
+		slog.Error("failed to create Docker client", "error", err)
+		os.Exit(1)
 	}
 
 	publisher := &realMDNSPublisher{}
 	hostnameResolver := &realHostnameResolver{}
 
 	if err := runApp(ctx, cli, publisher, hostnameResolver, *interval, *ip); err != nil {
-		log.Fatalf("Application error: %v", err)
+		slog.Error("application error", "error", err)
+		os.Exit(1)
 	}
 }
