@@ -85,13 +85,13 @@ func TestIntegration_GetHostnamesFromRealDocker(t *testing.T) {
 		{
 			name: "mdns-test-web1",
 			labels: map[string]string{
-				"traefik.http.routers.web1.rule": "Host((web1.local))",
+				"traefik.http.routers.web1.rule": "Host(`web1.local`)",
 			},
 		},
 		{
 			name: "mdns-test-web2",
 			labels: map[string]string{
-				"traefik.http.routers.web2.rule": "Host((web2.local))",
+				"traefik.http.routers.web2.rule": "Host(`web2.local`)",
 				"other.label":                    "should be ignored",
 			},
 		},
@@ -178,13 +178,13 @@ func TestIntegration_GetHostnames_MultipleContainers(t *testing.T) {
 		{
 			name: "web1",
 			labels: map[string]string{
-				"traefik.http.routers.app.rule": "Host((app.local))",
+				"traefik.http.routers.app.rule": "Host(`app.local`)",
 			},
 		},
 		{
 			name: "web2",
 			labels: map[string]string{
-				"traefik.http.routers.api.rule": "Host((api.local))",
+				"traefik.http.routers.api.rule": "Host(`api.local`)",
 			},
 		},
 		{
@@ -194,7 +194,7 @@ func TestIntegration_GetHostnames_MultipleContainers(t *testing.T) {
 		{
 			name: "web4",
 			labels: map[string]string{
-				"traefik.http.routers.admin.rule": "Host((admin.local))",
+				"traefik.http.routers.admin.rule": "Host(`admin.local`)",
 			},
 		},
 	}
@@ -281,7 +281,7 @@ func TestIntegration_GetHostnames_ContainerLifecycle(t *testing.T) {
 	resp, err := cli.ContainerCreate(ctx, &container.Config{
 		Image: testImage,
 		Labels: map[string]string{
-			"traefik.http.routers.test.rule": "Host((test.local))",
+			"traefik.http.routers.test.rule": "Host(`test.local`)",
 		},
 	}, nil, nil, nil, "lifecycle-test")
 	req.NoError(err)

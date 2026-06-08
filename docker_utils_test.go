@@ -20,6 +20,15 @@ func TestGetHostnameFromLabel(t *testing.T) {
 	req.True(ok)
 	req.Equal("foo.local", h)
 
+	c = container.Summary{
+		Labels: map[string]string{
+			"traefik.http.routers.bar.rule": "Host(`bar.local`)",
+		},
+	}
+	h, ok = getHostnameFromLabel(c)
+	req.True(ok)
+	req.Equal("bar.local", h)
+
 	c = container.Summary{Labels: map[string]string{"other": "value"}}
 	h, ok = getHostnameFromLabel(c)
 	req.False(ok)
@@ -115,8 +124,8 @@ func TestGetHostnames_MixedValidInvalid(t *testing.T) {
 	mockLister.EXPECT().ContainerList(t.Context(), container.ListOptions{}).Return([]container.Summary{
 		{Labels: map[string]string{"traefik.http.routers.foo.rule": "Host((foo.local))"}},
 		{Labels: map[string]string{"other.label": "value"}}, // No valid hostname
-		{Labels: map[string]string{"traefik.http.routers.bar.rule": "Host((bar.local))"}},
-		{Labels: map[string]string{"traefik.http.routers.baz.rule": "Host(baz.local)"}}, // Invalid format
+		{Labels: map[string]string{"traefik.http.routers.bar.rule": "Host(`bar.local`)"}}, // Backtick format
+		{Labels: map[string]string{"traefik.http.routers.baz.rule": "Host(baz.local)"}}, // Single parens, no delimiters — invalid
 	}, nil)
 
 	hosts, err := getHostnames(t.Context(), mockLister)

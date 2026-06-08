@@ -43,7 +43,7 @@ vet: ## Run go vet
 
 vulncheck: ## Check for security vulnerabilities
 	@echo "Checking for vulnerabilities..."
-	$(GO) tool govulncheck ./...
+	$(GO) run golang.org/x/vuln/cmd/govulncheck@latest ./...
 
 check: lint vet test ## Run all checks (lint + vet + test)
 
