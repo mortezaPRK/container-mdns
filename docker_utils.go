@@ -9,15 +9,21 @@ import (
 
 var (
 	routerLabelRegex = regexp.MustCompile(`^traefik\.http\.routers\.(.*)\.rule$`)
-	hostInValueRegex = regexp.MustCompile(`Host\(\(([^)]+)\)\)`)
+	hostInValueRegex = regexp.MustCompile("Host\\((?:`([^`]+)`|\\(([^)]+)\\))\\)")
 )
 
 // getHostnameFromLabel extracts the hostname from a container's labels.
 func getHostnameFromLabel(c container.Summary) (string, bool) {
 	for k, v := range c.Labels {
 		if routerLabelRegex.MatchString(k) {
-			if m := hostInValueRegex.FindStringSubmatch(v); len(m) > 1 {
-				return m[1], true
+			if m := hostInValueRegex.FindStringSubmatch(v); len(m) > 2 {
+				if m[1] != "" {
+					return m[1], true
+				}
+				if m[2] != "" {
+					return m[2], true
+				}
+				return "", false
 			}
 			return "", false
 		}

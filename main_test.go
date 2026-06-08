@@ -296,7 +296,7 @@ func TestRunApp_ZoneSync(t *testing.T) {
 
 	// First call - initial hostnames
 	mockDocker.MockContainerLister.EXPECT().ContainerList(ctx, container.ListOptions{}).Return([]container.Summary{
-		{Labels: map[string]string{"traefik.http.routers.web.rule": "Host((web.local))"}},
+		{Labels: map[string]string{"traefik.http.routers.web.rule": "Host(`web.local`)"}},
 	}, nil)
 
 	// Setup event channels
